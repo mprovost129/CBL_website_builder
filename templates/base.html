@@ -10,7 +10,7 @@
     <!-- Priority: page og_title > page title > site name                   -->
     <!-- ------------------------------------------------------------------ -->
     {% if page %}
-        {% with page_title=page.og_title|default:page.title %}
+        {% with page_title=page.meta_title|default:page.og_title|default:page.title %}
         <title>{% block title %}{% if page_title %}{{ page_title }} | {% endif %}{% if cms_site %}{{ cms_site.name }}{% else %}My Site{% endif %}{% endblock %}</title>
         {% endwith %}
     {% else %}
@@ -25,7 +25,8 @@
     {% else %}
         <meta name="description" content="{% block meta_description %}{% if cms_site %}{{ cms_site.tagline|default:'' }}{% endif %}{% endblock %}">
     {% endif %}
-    <link rel="canonical" href="{{ request.build_absolute_uri }}">
+    <link rel="canonical" href="{% if page.canonical_url %}{{ page.canonical_url }}{% else %}{{ request.build_absolute_uri }}{% endif %}">
+    <link rel="alternate" type="application/rss+xml" title="{% if cms_site %}{{ cms_site.name }}{% endif %} Blog" href="/blog/feed/">
 
     <!-- ------------------------------------------------------------------ -->
     <!-- Favicon                                                             -->
@@ -139,6 +140,13 @@
     {% endif %}
 
     {% block extra_css %}{% endblock %}
+
+    {# Owner custom code (staff-entered, trusted). Analytics, fonts, meta tags. #}
+    {% if cms_site.custom_css %}<style>{{ cms_site.custom_css|safe }}</style>{% endif %}
+    {% if cms_site.head_html %}{{ cms_site.head_html|safe }}{% endif %}
+    {# Per-page custom code, after the site-wide code so it can override. #}
+    {% if page.custom_css %}<style>{{ page.custom_css|safe }}</style>{% endif %}
+    {% if page.head_html %}{{ page.head_html|safe }}{% endif %}
 </head>
 {% if cms_site %}{% with bnc=cms_site.navbar_config_merged %}
 <body{% if edit_mode_active or request.user.is_authenticated and request.user.is_staff %}
@@ -205,6 +213,7 @@
              data-nav-sticky="{{ cms_site.navbar_sticky|yesno:'1,0' }}"
              data-nav-shadow="{{ cms_site.navbar_shadow|yesno:'1,0' }}"
              data-nav-container="{{ cms_site.navbar_container }}"
+             data-nav-height-mode="{{ nc.height_mode|default:'fixed' }}"
              data-nav-height="{{ nc.height_px|default:76 }}"
              data-nav-pad-y="{{ nc.padding_y|default_if_none:'0.4' }}"
              data-nav-gap="{{ nc.gap_px|default_if_none:'12' }}"
@@ -347,5 +356,28 @@
     {% endif %}
     {% block extra_js %}{% endblock %}
 
+    {# Owner custom code injected before </body> (deferred scripts, chat, pixels). #}
+    {% if cms_site.body_end_html %}{{ cms_site.body_end_html|safe }}{% endif %}
+
+    {% if cms_site.cookie_consent_enabled %}
+    <div id="cbl-cookie-banner" class="cbl-cookie-banner" role="dialog" aria-label="Cookie notice" hidden>
+        <span class="cbl-cookie-text">{{ cms_site.cookie_consent_text }}</span>
+        <button type="button" id="cbl-cookie-accept" class="btn btn-sm btn-light">{{ cms_site.cookie_consent_button_text|default:"Got it" }}</button>
+    </div>
+    <script>
+    (function () {
+        var KEY = 'cbl_cookie_consent';
+        var banner = document.getElementById('cbl-cookie-banner');
+        if (!banner) return;
+        try { if (localStorage.getItem(KEY) === '1') return; } catch (e) {}
+        banner.hidden = false;
+        var btn = document.getElementById('cbl-cookie-accept');
+        if (btn) btn.addEventListener('click', function () {
+            try { localStorage.setItem(KEY, '1'); } catch (e) {}
+            banner.hidden = true;
+        });
+    })();
+    </script>
+    {% endif %}
 </body>
 </html>

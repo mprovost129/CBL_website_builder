@@ -2,6 +2,7 @@ from django import forms
 import re
 
 from .models import Banner, BlogPost, FooterColumn, FooterLink, NavLink, Page, Plan, Product, Section, Site
+from .section_config import get_config_options
 
 
 class BootstrapModelForm(forms.ModelForm):
@@ -22,6 +23,31 @@ class BootstrapModelForm(forms.ModelForm):
                 widget.attrs.setdefault('class', 'form-control')
             else:
                 widget.attrs.setdefault('class', 'form-control')
+
+
+class CustomCodeForm(BootstrapModelForm):
+    """Advanced: raw head/body HTML and custom CSS injected on every page."""
+
+    class Meta:
+        model = Site
+        fields = ['head_html', 'custom_css', 'body_end_html']
+        widgets = {
+            'head_html': forms.Textarea(attrs={
+                'rows': 8, 'spellcheck': 'false',
+                'style': 'font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.85rem',
+                'placeholder': '<!-- e.g. Google Analytics, fonts, verification meta tags -->',
+            }),
+            'custom_css': forms.Textarea(attrs={
+                'rows': 8, 'spellcheck': 'false',
+                'style': 'font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.85rem',
+                'placeholder': '/* e.g. .my-class { color: #333; } */',
+            }),
+            'body_end_html': forms.Textarea(attrs={
+                'rows': 8, 'spellcheck': 'false',
+                'style': 'font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.85rem',
+                'placeholder': '<!-- e.g. chat widget or pixel scripts -->',
+            }),
+        }
 
 
 class SiteSettingsForm(BootstrapModelForm):
@@ -45,14 +71,22 @@ class SiteSettingsForm(BootstrapModelForm):
         ('light', 'Light pill'),
     ]
 
-    nav_height_px = forms.IntegerField(min_value=48, max_value=180, required=False, label='Navbar height (px)')
+    nav_height_mode = forms.ChoiceField(
+        choices=[('fixed', 'Fixed height'), ('auto', 'Auto (fit logo + padding)')],
+        required=False, label='Navbar height mode',
+    )
+    nav_height_px = forms.IntegerField(min_value=48, max_value=180, required=False,
+                                       label='Navbar height (px) — used in Fixed mode')
     nav_padding_x = forms.FloatField(min_value=0, max_value=6, required=False, label='Navbar horizontal padding (rem)')
     nav_padding_y = forms.FloatField(min_value=0, max_value=3, required=False, label='Navbar vertical padding (rem)')
     nav_gap_px = forms.IntegerField(min_value=0, max_value=64, required=False, label='Navbar zone gap (px)')
     nav_brand_size = forms.FloatField(min_value=0.8, max_value=4, required=False, label='Brand text size (rem)')
     nav_link_size = forms.FloatField(min_value=0.7, max_value=3, required=False, label='Link text size (rem)')
     nav_radius_px = forms.IntegerField(min_value=0, max_value=1000, required=False, label='Link/button radius (px)')
-    nav_border_width_px = forms.IntegerField(min_value=0, max_value=10, required=False, label='Navbar border width (px)')
+    nav_border_top_width = forms.IntegerField(min_value=0, max_value=20, required=False, label='Border top width (px)')
+    nav_border_bottom_width = forms.IntegerField(min_value=0, max_value=20, required=False, label='Border bottom width (px)')
+    nav_border_left_width = forms.IntegerField(min_value=0, max_value=20, required=False, label='Border left width (px)')
+    nav_border_right_width = forms.IntegerField(min_value=0, max_value=20, required=False, label='Border right width (px)')
     nav_container_max_px = forms.IntegerField(min_value=720, max_value=2400, required=False, label='Container max width (px)')
     nav_brand_weight = forms.IntegerField(min_value=300, max_value=900, required=False, label='Brand font weight')
     nav_link_style = forms.ChoiceField(choices=LINK_STYLE_CHOICES, required=False, label='Nav link style')
@@ -66,6 +100,10 @@ class SiteSettingsForm(BootstrapModelForm):
     nav_link_color = forms.CharField(required=False, label='Nav link color', widget=_color_widget())
     nav_link_hover_bg = forms.CharField(required=False, label='Nav link hover background', widget=_color_widget())
     nav_link_hover_color = forms.CharField(required=False, label='Nav link hover text color', widget=_color_widget())
+    nav_border_top_color = forms.CharField(required=False, label='Border top color', widget=_color_widget())
+    nav_border_bottom_color = forms.CharField(required=False, label='Border bottom color', widget=_color_widget())
+    nav_border_left_color = forms.CharField(required=False, label='Border left color', widget=_color_widget())
+    nav_border_right_color = forms.CharField(required=False, label='Border right color', widget=_color_widget())
 
     class Meta:
         model = Site
@@ -78,6 +116,8 @@ class SiteSettingsForm(BootstrapModelForm):
             'show_nav_profile', 'nav_auth_slot', 'nav_cta_label', 'nav_cta_url', 'nav_cta_slot',
             'footer_variant', 'theme', 'copyright_text', 'facebook_url', 'instagram_url', 'twitter_url',
             'linkedin_url', 'newsletter_enabled', 'newsletter_heading', 'newsletter_blurb',
+            'cookie_consent_enabled', 'cookie_consent_text', 'cookie_consent_button_text',
+            'error_404_title', 'error_404_message', 'error_500_title', 'error_500_message',
             'domain', 'robots_txt', 'og_image', 'license_key',
         ]
         widgets = {
@@ -111,6 +151,7 @@ class SiteSettingsForm(BootstrapModelForm):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         cfg = self.instance.navbar_config_merged if self.instance and self.instance.pk else {}
+        self.fields['nav_height_mode'].initial = cfg.get('height_mode', 'fixed')
         self.fields['nav_height_px'].initial = cfg.get('height_px')
         self.fields['nav_padding_x'].initial = cfg.get('padding_x')
         self.fields['nav_padding_y'].initial = cfg.get('padding_y')
@@ -118,7 +159,15 @@ class SiteSettingsForm(BootstrapModelForm):
         self.fields['nav_brand_size'].initial = cfg.get('brand_size_rem')
         self.fields['nav_link_size'].initial = cfg.get('link_size_rem')
         self.fields['nav_radius_px'].initial = cfg.get('radius_px')
-        self.fields['nav_border_width_px'].initial = cfg.get('border_width_px')
+        # Bottom width falls back to the legacy single border value if unset.
+        self.fields['nav_border_top_width'].initial = cfg.get('border_top_width_px')
+        self.fields['nav_border_bottom_width'].initial = cfg.get('border_bottom_width_px', cfg.get('border_width_px'))
+        self.fields['nav_border_left_width'].initial = cfg.get('border_left_width_px')
+        self.fields['nav_border_right_width'].initial = cfg.get('border_right_width_px')
+        self.fields['nav_border_top_color'].initial = cfg.get('border_top_color')
+        self.fields['nav_border_bottom_color'].initial = cfg.get('border_bottom_color')
+        self.fields['nav_border_left_color'].initial = cfg.get('border_left_color')
+        self.fields['nav_border_right_color'].initial = cfg.get('border_right_color')
         self.fields['nav_container_max_px'].initial = cfg.get('container_max_px')
         self.fields['nav_brand_weight'].initial = cfg.get('brand_weight')
         self.fields['nav_link_style'].initial = cfg.get('link_style')
@@ -133,7 +182,8 @@ class SiteSettingsForm(BootstrapModelForm):
 
     def clean(self):
         cleaned = super().clean()
-        for name in ['nav_bg_color', 'nav_text_color', 'nav_link_color', 'nav_link_hover_bg', 'nav_link_hover_color']:
+        for name in ['nav_bg_color', 'nav_text_color', 'nav_link_color', 'nav_link_hover_bg', 'nav_link_hover_color',
+                     'nav_border_top_color', 'nav_border_bottom_color', 'nav_border_left_color', 'nav_border_right_color']:
             val = (cleaned.get(name) or '').strip()
             if val and not self.COLOR_RE.match(val):
                 self.add_error(name, 'Enter a valid CSS color value (hex, color name, rgb/rgba, hsl/hsla).')
@@ -157,6 +207,7 @@ class SiteSettingsForm(BootstrapModelForm):
         site = super().save(commit=False)
         cfg = dict(site.navbar_config_merged if hasattr(site, 'navbar_config_merged') else {})
         cfg.update({
+            'height_mode': self.cleaned_data.get('nav_height_mode') or cfg.get('height_mode', 'fixed'),
             'height_px': self.cleaned_data.get('nav_height_px') or cfg.get('height_px'),
             'padding_x': self.cleaned_data.get('nav_padding_x') if self.cleaned_data.get('nav_padding_x') is not None else cfg.get('padding_x'),
             'padding_y': self.cleaned_data.get('nav_padding_y') if self.cleaned_data.get('nav_padding_y') is not None else cfg.get('padding_y'),
@@ -164,7 +215,14 @@ class SiteSettingsForm(BootstrapModelForm):
             'brand_size_rem': self.cleaned_data.get('nav_brand_size') if self.cleaned_data.get('nav_brand_size') is not None else cfg.get('brand_size_rem'),
             'link_size_rem': self.cleaned_data.get('nav_link_size') if self.cleaned_data.get('nav_link_size') is not None else cfg.get('link_size_rem'),
             'radius_px': self.cleaned_data.get('nav_radius_px') if self.cleaned_data.get('nav_radius_px') is not None else cfg.get('radius_px'),
-            'border_width_px': self.cleaned_data.get('nav_border_width_px') if self.cleaned_data.get('nav_border_width_px') is not None else cfg.get('border_width_px'),
+            'border_top_width_px': self.cleaned_data.get('nav_border_top_width') if self.cleaned_data.get('nav_border_top_width') is not None else (cfg.get('border_top_width_px') or 0),
+            'border_bottom_width_px': self.cleaned_data.get('nav_border_bottom_width') if self.cleaned_data.get('nav_border_bottom_width') is not None else (cfg.get('border_bottom_width_px') or 0),
+            'border_left_width_px': self.cleaned_data.get('nav_border_left_width') if self.cleaned_data.get('nav_border_left_width') is not None else (cfg.get('border_left_width_px') or 0),
+            'border_right_width_px': self.cleaned_data.get('nav_border_right_width') if self.cleaned_data.get('nav_border_right_width') is not None else (cfg.get('border_right_width_px') or 0),
+            'border_top_color': self.cleaned_data.get('nav_border_top_color', ''),
+            'border_bottom_color': self.cleaned_data.get('nav_border_bottom_color', ''),
+            'border_left_color': self.cleaned_data.get('nav_border_left_color', ''),
+            'border_right_color': self.cleaned_data.get('nav_border_right_color', ''),
             'container_max_px': self.cleaned_data.get('nav_container_max_px') if self.cleaned_data.get('nav_container_max_px') is not None else cfg.get('container_max_px'),
             'brand_weight': self.cleaned_data.get('nav_brand_weight') if self.cleaned_data.get('nav_brand_weight') is not None else cfg.get('brand_weight'),
             'link_style': self.cleaned_data.get('nav_link_style') or cfg.get('link_style'),
@@ -188,12 +246,22 @@ class PageForm(BootstrapModelForm):
     class Meta:
         model = Page
         fields = [
-            'title', 'slug', 'page_type', 'variant', 'order', 'is_enabled',
+            'title', 'slug', 'page_type', 'variant', 'order', 'is_enabled', 'publish_at',
             'inherit_site_theme', 'theme',
+            'meta_title', 'canonical_url',
             'og_title', 'og_description', 'og_image',
+            'head_html', 'custom_css',
         ]
         widgets = {
             'og_description': forms.Textarea(attrs={'rows': 4}),
+            'publish_at': forms.DateTimeInput(attrs={'type': 'datetime-local'}, format='%Y-%m-%dT%H:%M'),
+            'head_html': forms.Textarea(attrs={'rows': 5, 'spellcheck': 'false',
+                                               'style': 'font-family:ui-monospace,Menlo,monospace;font-size:.85rem'}),
+            'custom_css': forms.Textarea(attrs={'rows': 5, 'spellcheck': 'false',
+                                                'style': 'font-family:ui-monospace,Menlo,monospace;font-size:.85rem'}),
+        }
+        help_texts = {
+            'publish_at': 'Optional: schedule this page to publish automatically at this time.',
         }
         labels = {
             'is_enabled': 'Published',
@@ -209,19 +277,142 @@ class PageForm(BootstrapModelForm):
 
 
 class SectionForm(BootstrapModelForm):
+    """Section editor. The section's `config` JSON is presented as friendly,
+    labelled controls (one per available display option for the section type)
+    instead of a raw JSON box — see core/section_config.py."""
+
+    CONFIG_PREFIX = 'cfg__'
+
     class Meta:
         model = Section
         fields = [
             'section_type', 'layout', 'order', 'is_visible', 'heading', 'subheading',
-            'background_color', 'primary_image', 'config',
+            'background_color', 'primary_image', 'anchor_id',
         ]
         widgets = {
             'subheading': forms.Textarea(attrs={'rows': 4}),
-            'config': forms.Textarea(attrs={
-                'rows': 8,
-                'placeholder': '{\n  "button_text": "Get Started",\n  "button_url": "/contact/"\n}',
-            }),
         }
+        labels = {
+            'anchor_id': 'Anchor link id (optional)',
+        }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+
+        # Which section type's options to show: prefer submitted data (so a
+        # changed type still validates), then the instance, then initial.
+        section_type = (
+            (self.data.get('section_type') if self.is_bound else None)
+            or getattr(self.instance, 'section_type', None)
+            or self.initial.get('section_type')
+        )
+        existing = self.instance.config if isinstance(getattr(self.instance, 'config', None), dict) else {}
+
+        self._config_options = get_config_options(section_type)
+        for opt in self._config_options:
+            self.fields[self.CONFIG_PREFIX + opt['key']] = self._build_config_field(opt, existing)
+
+        # Apply Bootstrap classes to the dynamically-added config fields (the
+        # base styling pass in BootstrapModelForm.__init__ already ran above).
+        for name, field in self.fields.items():
+            if not name.startswith(self.CONFIG_PREFIX):
+                continue
+            widget = field.widget
+            if isinstance(widget, forms.CheckboxInput):
+                widget.attrs.setdefault('class', 'form-check-input')
+            elif isinstance(widget, forms.Select):
+                widget.attrs.setdefault('class', 'form-select')
+            elif widget.attrs.get('type') == 'color':
+                widget.attrs.setdefault('class', 'form-control form-control-color')
+            else:
+                widget.attrs.setdefault('class', 'form-control')
+
+    def _build_config_field(self, opt, existing):
+        key, kind = opt['key'], opt['type']
+        label, help_text = opt['label'], opt.get('help', '')
+        has = key in existing
+        raw = existing.get(key)
+
+        if kind == 'bool':
+            default_on = bool(opt.get('default', False))
+            # Templates read most flags as "on unless the string 'false'", and a
+            # couple as "off unless the string 'true'". Mirror that here.
+            if default_on:
+                initial = (str(raw).lower() != 'false') if has else True
+            else:
+                initial = (str(raw).lower() == 'true') if has else False
+            return forms.BooleanField(required=False, initial=initial, label=label, help_text=help_text)
+
+        if kind == 'choice':
+            return forms.ChoiceField(
+                choices=opt['choices'], required=False, label=label, help_text=help_text,
+                initial=str(raw) if has else opt.get('default'),
+            )
+
+        if kind == 'choice_int':
+            return forms.TypedChoiceField(
+                choices=opt['choices'], coerce=int, required=False, empty_value=None,
+                label=label, help_text=help_text,
+                initial=int(raw) if has and str(raw).lstrip('-').isdigit() else opt.get('default'),
+            )
+
+        if kind == 'int':
+            return forms.IntegerField(
+                required=False, label=label, help_text=help_text,
+                min_value=opt.get('min'), max_value=opt.get('max'),
+                initial=raw if has else opt.get('default'),
+            )
+
+        if kind == 'color':
+            return forms.CharField(
+                required=False, label=label, help_text=help_text,
+                widget=forms.TextInput(attrs={'type': 'color'}),
+                initial=raw if has else opt.get('default'),
+            )
+
+        if kind == 'textarea':
+            return forms.CharField(
+                required=False, label=label, help_text=help_text,
+                widget=forms.Textarea(attrs={'rows': 6, 'spellcheck': 'false',
+                                             'style': 'font-family:ui-monospace,Menlo,monospace;font-size:.85rem'}),
+                initial=raw if has else opt.get('default'),
+            )
+
+        # text
+        return forms.CharField(
+            required=False, label=label, help_text=help_text,
+            initial=raw if has else opt.get('default'),
+        )
+
+    def save(self, commit=True):
+        section = super().save(commit=False)
+        # Preserve any config keys we don't expose, only updating known options.
+        cfg = dict(section.config) if isinstance(section.config, dict) else {}
+        for opt in self._config_options:
+            key, kind = opt['key'], opt['type']
+            val = self.cleaned_data.get(self.CONFIG_PREFIX + key)
+            if kind == 'bool':
+                # Store the string the templates compare against.
+                cfg[key] = 'true' if val else 'false'
+            elif kind == 'choice_int':
+                if val is None:
+                    cfg.pop(key, None)
+                else:
+                    cfg[key] = int(val)
+            elif kind == 'int':
+                if val in (None, ''):
+                    cfg.pop(key, None)
+                else:
+                    cfg[key] = int(val)
+            else:  # choice / text / color
+                if val in (None, ''):
+                    cfg.pop(key, None)
+                else:
+                    cfg[key] = val
+        section.config = cfg
+        if commit:
+            section.save()
+        return section
 
 
 class NavLinkForm(BootstrapModelForm):
@@ -307,7 +498,7 @@ class BannerForm(BootstrapModelForm):
 class ProductForm(BootstrapModelForm):
     class Meta:
         model = Product
-        fields = ['name', 'slug', 'description', 'price', 'stock', 'featured_image', 'is_active']
+        fields = ['name', 'slug', 'description', 'price', 'stock', 'featured_image', 'image_alt', 'is_active']
         widgets = {
             'description': forms.Textarea(attrs={'rows': 4}),
         }
@@ -327,7 +518,7 @@ class BlogPostForm(BootstrapModelForm):
         model = BlogPost
         fields = [
             'title', 'slug', 'status', 'published_at',
-            'excerpt', 'body', 'featured_image',
+            'excerpt', 'body', 'featured_image', 'image_alt',
             'meta_title', 'meta_description',
         ]
         widgets = {

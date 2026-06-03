@@ -17,14 +17,25 @@ urlpatterns = [
     path('cbl/',                                      dashboard_views.dashboard_home,              name='dashboard_home'),
     path('cbl/templates/',                            dashboard_views.templates_gallery,           name='dashboard_templates'),
     path('cbl/settings/',                             dashboard_views.site_settings,               name='dashboard_settings'),
+    path('cbl/code/',                                 dashboard_views.custom_code,                 name='dashboard_custom_code'),
     path('cbl/pages/',                                dashboard_views.page_list,                   name='dashboard_pages'),
     path('cbl/pages/add/',                            dashboard_views.page_create,                 name='dashboard_page_create'),
     path('cbl/pages/<int:pk>/edit/',                  dashboard_views.page_edit,                   name='dashboard_page_edit'),
     path('cbl/pages/<int:pk>/delete/',                dashboard_views.page_delete,                 name='dashboard_page_delete'),
+    path('cbl/pages/<int:pk>/duplicate/',             dashboard_views.page_duplicate,              name='dashboard_page_duplicate'),
+    path('cbl/pages/bulk/',                           dashboard_views.pages_bulk,                  name='dashboard_pages_bulk'),
+    path('cbl/sections/<int:pk>/bulk-images/',        dashboard_views.section_bulk_images,         name='dashboard_section_bulk_images'),
+    path('cbl/trash/',                                dashboard_views.trash,                       name='dashboard_trash'),
+    path('cbl/trash/<int:pk>/restore/',               dashboard_views.trash_restore,               name='dashboard_trash_restore'),
+    path('cbl/trash/<int:pk>/purge/',                 dashboard_views.trash_purge,                 name='dashboard_trash_purge'),
+    path('cbl/newsletter/',                           dashboard_views.newsletter_list,             name='dashboard_newsletter'),
+    path('cbl/newsletter/export/',                    dashboard_views.newsletter_export,           name='dashboard_newsletter_export'),
+    path('cbl/newsletter/<int:pk>/delete/',           dashboard_views.newsletter_delete,           name='dashboard_newsletter_delete'),
     path('cbl/pages/<int:pk>/publish-toggle/',        dashboard_views.page_toggle_publish,         name='dashboard_page_toggle_publish'),
     path('cbl/pages/<int:page_pk>/sections/add/',     dashboard_views.section_create,              name='dashboard_section_create'),
     path('cbl/sections/<int:pk>/edit/',               dashboard_views.section_edit,                name='dashboard_section_edit'),
     path('cbl/sections/<int:pk>/delete/',             dashboard_views.section_delete,              name='dashboard_section_delete'),
+    path('cbl/sections/<int:pk>/duplicate/',          dashboard_views.section_duplicate,           name='dashboard_section_duplicate'),
     path('cbl/navigation/',                           dashboard_views.nav_list,                    name='dashboard_nav'),
     path('cbl/navigation/add/',                       dashboard_views.nav_create,                  name='dashboard_nav_create'),
     path('cbl/navigation/<int:pk>/edit/',             dashboard_views.nav_edit,                    name='dashboard_nav_edit'),
@@ -138,6 +149,7 @@ urlpatterns = [
 
     # Contact form submission (section type: contact_form)
     path('contact/submit/', views.contact_submit, name='contact_submit'),
+    path('newsletter/subscribe/', views.newsletter_subscribe, name='newsletter_subscribe'),
 
     # Shop public routes -- must come before the generic <slug:slug> catch-all
     path('shop/cart/',               views.cart_view,         name='cart'),
@@ -152,8 +164,10 @@ urlpatterns = [
     path('plans/',                   views.plans_list,   name='plans_list'),
     path('plans/<slug:slug>/',       views.plan_detail,  name='plan_detail'),
 
-    # Blog public routes -- must come before the generic <slug:slug> catch-all
+    # Blog public routes -- must come before the generic <slug:slug> catch-all.
+    # /blog/feed/ must precede /blog/<slug>/ so "feed" isn't read as a post slug.
     path('blog/', views.blog_list_public, name='blog_list'),
+    path('blog/feed/', views.BlogFeed(), name='blog_feed'),
     path('blog/<slug:slug>/', views.blog_post_detail, name='blog_post_detail'),
 
     # Generic page by slug -- must come last

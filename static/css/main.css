@@ -1319,13 +1319,103 @@ body:not(.edit-mode) .nav-drag-handle {
 /* --------------------------------------------------------------------------
    CBL universal navbar engine
    -------------------------------------------------------------------------- */
+/* Timeline section */
+.cbl-timeline {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    position: relative;
+    border-left: 2px solid var(--bs-primary, #0d6efd);
+}
+.cbl-timeline-item {
+    position: relative;
+    padding: 0 0 1.5rem 1.5rem;
+}
+.cbl-timeline-item::before {
+    content: '';
+    position: absolute;
+    left: -7px;
+    top: 0.35rem;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: var(--bs-primary, #0d6efd);
+}
+.cbl-timeline-item:last-child {
+    padding-bottom: 0;
+}
+
+/* Code block section */
+.cbl-code-block {
+    background: #0f172a;
+    color: #e2e8f0;
+    overflow-x: auto;
+    font-size: 0.85rem;
+}
+.cbl-code-block code {
+    color: inherit;
+    white-space: pre;
+}
+
+/* Logo wall: muted by default, full color on hover. */
+.cbl-logo-wall-img {
+    filter: grayscale(1);
+    opacity: 0.7;
+    transition: filter 0.2s ease, opacity 0.2s ease;
+}
+.cbl-logo-wall-img:hover {
+    filter: grayscale(0);
+    opacity: 1;
+}
+
+/* Cookie consent banner (toggleable in Site Settings). */
+.cbl-cookie-banner {
+    position: fixed;
+    left: 1rem;
+    right: 1rem;
+    bottom: 1rem;
+    z-index: 1600;
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    flex-wrap: wrap;
+    justify-content: center;
+    max-width: 64rem;
+    margin: 0 auto;
+    padding: 0.85rem 1.1rem;
+    background: #111827;
+    color: #fff;
+    border-radius: 0.75rem;
+    box-shadow: 0 10px 30px rgba(15, 23, 42, 0.3);
+}
+.cbl-cookie-banner .cbl-cookie-text {
+    font-size: 0.9rem;
+    flex: 1 1 16rem;
+}
+.cbl-cookie-banner[hidden] {
+    display: none;
+}
+
+/* Anchor-link targets (section anchor_id) clear a sticky navbar when jumped to. */
+.section-wrap[id],
+.cbl-anchored[id] {
+    scroll-margin-top: 6rem;
+}
+
 .cbl-navbar-shell {
     background: var(--cbl-chrome-bg, var(--bs-body-bg));
     z-index: 1020;
     min-height: var(--cbl-nav-height, auto);
-    border-bottom-width: var(--cbl-nav-border-width, 0);
-    border-bottom-style: solid;
-    border-bottom-color: rgba(0, 0, 0, .12);
+    /* Per-side navbar borders (each side: own width + color from navbar_config). */
+    border-style: solid;
+    border-top-width: var(--cbl-nav-border-top-width, 0);
+    border-top-color: var(--cbl-nav-border-top-color, rgba(0, 0, 0, .12));
+    border-bottom-width: var(--cbl-nav-border-bottom-width, 0);
+    border-bottom-color: var(--cbl-nav-border-bottom-color, rgba(0, 0, 0, .12));
+    border-left-width: var(--cbl-nav-border-left-width, 0);
+    border-left-color: var(--cbl-nav-border-left-color, rgba(0, 0, 0, .12));
+    border-right-width: var(--cbl-nav-border-right-width, 0);
+    border-right-color: var(--cbl-nav-border-right-color, rgba(0, 0, 0, .12));
     background: var(--cbl-nav-bg, var(--cbl-chrome-bg, var(--bs-body-bg))) !important;
     color: var(--cbl-nav-text, var(--cbl-chrome-text, inherit)) !important;
 }
@@ -1333,6 +1423,12 @@ body:not(.edit-mode) .nav-drag-handle {
     min-height: var(--cbl-nav-height, auto);
     background: inherit !important;
     color: inherit !important;
+    /* Bootstrap's .navbar adds its own vertical padding on top of our control.
+       Zero it so the "Navbar vertical padding" setting (applied to the inner
+       container as --cbl-nav-pad-y) is the single source of truth. */
+    --bs-navbar-padding-y: 0;
+    padding-top: 0;
+    padding-bottom: 0;
 }
 .cbl-navbar-shell .navbar > .container,
 .cbl-navbar-shell .navbar > .container-fluid {
@@ -1343,7 +1439,8 @@ body:not(.edit-mode) .nav-drag-handle {
     padding-bottom: var(--cbl-nav-pad-y, 0);
 }
 .cbl-navbar-shadow {
-    border-bottom: 1px solid rgba(0, 0, 0, .08);
+    /* Shadow only — the per-side border controls own the navbar's borders so
+       an explicit bottom border isn't overridden when the shadow is enabled. */
     box-shadow: 0 0.25rem 1rem rgba(15, 23, 42, .04);
 }
 .cbl-navbar-dark {
@@ -1551,12 +1648,12 @@ body:not(.edit-mode) .nav-drag-handle {
     margin-left: 0 !important;
     border-radius: 999px;
 }
-/* Brand logo: respects the configured height but never taller than the navbar
-   inner area, so growing the logo can't force the navbar taller. To make the
-   logo bigger, raise the navbar height. */
+/* Brand logo: renders at exactly the configured height. The navbar uses
+   min-height (not a fixed height), so if the logo is taller than the navbar's
+   base height the navbar grows to fit it — setting a bigger logo makes a
+   bigger logo, as expected. */
 .cbl-brand-logo {
     height: var(--cbl-brand-h, 32px);
-    max-height: calc(var(--cbl-nav-height, 76px) - (var(--cbl-nav-pad-y, 0.4rem) * 2) - 8px);
     width: auto;
     object-fit: contain;
     display: block;

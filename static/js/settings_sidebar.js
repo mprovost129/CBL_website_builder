@@ -1373,9 +1373,23 @@
     }
   }
 
+  // Read an element's current navbar slot from its live position in the DOM,
+  // falling back to a data attribute. Reading the live zone keeps the move
+  // arrows correct even after the item was dragged to another zone (a drag
+  // updates the DOM/DB but not necessarily the cached data attribute).
+  function slotFromZone(el, fallback) {
+    var zone = el && el.closest ? el.closest('.cbl-navbar-zone') : null;
+    if (zone) {
+      if (zone.classList.contains('cbl-navbar-center')) return 'center';
+      if (zone.classList.contains('cbl-navbar-right')) return 'right';
+      return 'left';
+    }
+    return (fallback || 'left').toLowerCase();
+  }
+
   function moveNavLinkBy(id, li, delta) {
     var order = ['left', 'center', 'right'];
-    var current = (li.dataset.navlinkSlot || 'left').toLowerCase();
+    var current = slotFromZone(li, li.dataset.navlinkSlot);
     var index = order.indexOf(current);
     if (index < 0) index = 0;
     var next = order[index + delta];
@@ -1625,7 +1639,7 @@
 
     var block = document.querySelector('[data-chrome-slot-field="' + field + '"]');
     if (!block) return;
-    var current = (block.dataset.chromeSlotValue || 'left').toLowerCase();
+    var current = slotFromZone(block, block.dataset.chromeSlotValue);
     var order = ['left', 'center', 'right'];
     var index = order.indexOf(current);
     if (index < 0) index = 0;
@@ -1733,6 +1747,7 @@
     var sticky    = r ? r.dataset.navSticky      === '1'        : false;
     var shadow    = r ? r.dataset.navShadow      === '1'        : true;
     var container = r ? (r.dataset.navContainer  || 'container'): 'container';
+    var heightMode = r ? (r.dataset.navHeightMode || 'fixed')   : 'fixed';
     var height    = r ? (r.dataset.navHeight     || '76')       : '76';
     var padY      = r ? (r.dataset.navPadY       || '0.4')      : '0.4';
     var gap       = r ? (r.dataset.navGap        || '12')       : '12';
@@ -1773,7 +1788,12 @@
       '</div>' +
       '<div class="edit-sidebar-section">' +
         '<h3>Layout</h3>' +
-        '<label class="form-label small mb-1">Height (px)</label>' +
+        '<label class="form-label small mb-1">Height</label>' +
+        '<select class="form-select form-select-sm mb-2 sidebar-navbar-height-mode">' +
+          '<option value="fixed"' + (heightMode === 'auto' ? '' : ' selected') + '>Fixed (set px)</option>' +
+          '<option value="auto"'  + (heightMode === 'auto' ? ' selected' : '') + '>Auto (fit logo + padding)</option>' +
+        '</select>' +
+        '<label class="form-label small mb-1">Height (px) — Fixed mode</label>' +
         '<input type="number" class="form-control form-control-sm mb-2 sidebar-navbar-height" value="' + escapeHtml(height) + '" min="48" max="180">' +
         '<div class="d-flex gap-2 mb-2">' +
           '<div class="flex-fill">' +
@@ -1838,6 +1858,7 @@
       var bg           = body.querySelector('.sidebar-navbar-bg');
       var textCol      = body.querySelector('.sidebar-navbar-text-color');
       var linkCol      = body.querySelector('.sidebar-navbar-link-color');
+      var heightMode   = body.querySelector('.sidebar-navbar-height-mode');
       var height       = body.querySelector('.sidebar-navbar-height');
       var padY         = body.querySelector('.sidebar-navbar-pad-y');
       var gap          = body.querySelector('.sidebar-navbar-gap');
@@ -1868,6 +1889,7 @@
         .then(function () { return cfg('bg_color',        bg           ? bg.value.trim()        : ''); })
         .then(function () { return cfg('text_color',      textCol      ? textCol.value.trim()   : ''); })
         .then(function () { return cfg('link_color',      linkCol      ? linkCol.value.trim()   : ''); })
+        .then(function () { return cfg('height_mode',     heightMode   ? heightMode.value       : 'fixed'); })
         .then(function () { return cfg('height_px',       height       ? height.value           : '76'); })
         .then(function () { return cfg('padding_y',       padY         ? padY.value             : '0.4'); })
         .then(function () { return cfg('gap_px',          gap          ? gap.value              : '12'); });
@@ -2143,6 +2165,8 @@
               '<input type="file" class="sidebar-item-img-file" accept="image/*" style="display:none">' +
               '<button type="button" class="btn btn-sm btn-outline-primary w-100 mb-1 sidebar-upload-item-img">Upload image</button>' +
               '<div class="small text-danger sidebar-item-img-status"></div>' +
+              '<label class="form-label small mb-1 mt-1">Image alt text</label>' +
+              '<input type="text" class="form-control form-control-sm sidebar-item-image-alt" value="' + escapeHtml(d.image_alt || '') + '" placeholder="Describe the image (SEO &amp; accessibility)">' +
             '</div>';
         }
 
@@ -2261,6 +2285,7 @@
             var title     = shell.querySelector('.sidebar-item-title');
             var textEl    = shell.querySelector('.sidebar-item-text');
             var icon      = shell.querySelector('.sidebar-item-icon');
+            var imageAlt  = shell.querySelector('.sidebar-item-image-alt');
             var linkUrl   = shell.querySelector('.sidebar-item-link-url');
             var linkTxt   = shell.querySelector('.sidebar-item-link-text');
             var linkStyle = shell.querySelector('.sidebar-item-link-style');
@@ -2279,6 +2304,7 @@
             if (title)     chain = chain.then(field('title', title.value));
             if (textEl)    chain = chain.then(field('text', getEditorContent(shell, '.sidebar-item-text')));
             if (icon)      chain = chain.then(field('icon', icon.value));
+            if (imageAlt)  chain = chain.then(field('image_alt', imageAlt.value));
             if (linkUrl)   chain = chain.then(field('link_url', linkUrl.value));
             if (linkTxt)   chain = chain.then(field('link_text', linkTxt.value));
             if (linkStyle) chain = chain.then(field('link_style', linkStyle.value));
