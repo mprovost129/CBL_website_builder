@@ -62,6 +62,40 @@ def dashboard_home(request):
 
 
 @staff_required
+def templates_gallery(request):
+    """Pick a starter template (industry pack). Applying one ERASES the site
+    and rebuilds it fresh from the chosen template."""
+    from core.packs.definitions import list_packs as _list_packs, get_pack
+    from core.packs.applier import apply_pack
+
+    site = get_active_site(request)
+
+    if request.method == 'POST':
+        pack_key = (request.POST.get('pack_key') or '').strip()
+        pack = get_pack(pack_key)
+        if not pack:
+            messages.error(request, 'That template is no longer available.')
+            return redirect('core:dashboard_templates')
+        apply_pack(pack_key, wipe=True)
+        messages.success(
+            request,
+            f'Your site was rebuilt from the "{pack["name"]}" template. '
+            'Customize it in edit mode or from the dashboard.',
+        )
+        return redirect('core:dashboard_home')
+
+    packs = [
+        {'key': key, 'name': name, 'description': desc, 'is_current': key == site.active_pack_key}
+        for key, name, desc in _list_packs()
+    ]
+    return render(request, 'dashboard/templates.html', _dashboard_context(
+        request,
+        packs=packs,
+        current_pack_key=site.active_pack_key,
+    ))
+
+
+@staff_required
 def site_settings(request):
     site = get_active_site(request)
     if request.method == 'POST':
@@ -455,7 +489,7 @@ def _validate_stripe_keys(publishable_key, secret_key):
         )
         return name, None
     except stripe.AuthenticationError:
-        return None, 'Invalid secret key — Stripe rejected it. Double-check you copied the full key.'
+        return None, 'Invalid secret key - Stripe rejected it. Double-check you copied the full key.'
     except stripe.PermissionError:
         return None, 'Key does not have permission to read account details. Use a Standard (not Restricted) key.'
     except Exception as e:
@@ -495,7 +529,7 @@ def stripe_setup(request):
                 site.stripe_publishable_key = pub
                 site.stripe_secret_key = sec
                 site.save(update_fields=['stripe_publishable_key', 'stripe_secret_key'])
-                messages.success(request, f'Stripe connected — {account_name}.')
+                messages.success(request, f'Stripe connected - {account_name}.')
         else:
             # Clearing keys.
             site.stripe_publishable_key = pub
@@ -521,7 +555,7 @@ def stripe_setup(request):
 
 @staff_required
 def stripe_validate(request):
-    """AJAX endpoint — validate keys without saving. Returns JSON."""
+    """AJAX endpoint - validate keys without saving. Returns JSON."""
     if request.method != 'POST':
         return JsonResponse({'error': 'POST required'}, status=405)
     pub = request.POST.get('publishable_key', '').strip()
@@ -712,7 +746,7 @@ def plan_duplicate(request, pk):
     )
     for img in src.images.all():
         PlanImage.objects.create(plan=clone, image=img.image, order=img.order)
-    messages.success(request, 'Plan duplicated — edit the copy below, then change its images and values.')
+    messages.success(request, 'Plan duplicated - edit the copy below, then change its images and values.')
     return redirect('core:dashboard_plan_edit', pk=clone.pk)
 
 
